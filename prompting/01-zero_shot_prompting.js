@@ -1,3 +1,5 @@
+// Zero shot prompting : Directly asking the model to perform a task without providing any examples or context.
+
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 
