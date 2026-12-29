@@ -1,6 +1,7 @@
 // chain of throught prompting : Asking the model to reason through a problem step by step before providing an answer.
 
 import { GoogleGenAI } from "@google/genai";
+import axios from "axios";
 import dotenv from "dotenv";
 
 dotenv.config({ path: "../.env" });
@@ -19,7 +20,9 @@ const client = new GoogleGenAI({
 // }
 
 async function getWeatherData(cityName){
-    return `The weather of ${cityName} is 40 Degree Celcius`;
+    const url = `https://api.openweathermap.org/data/2.5/weather?q={city name}&appid={process.env.WEATHER_API_KEY}`
+   const response = await axios.get(url,{responseType:"text"})
+   return;
 }
 
 const SYSTEM_PROMPT = `You aare an exper AI engineer.You have to analyse the user's input carefully and then you need to breakdown the problem into multiple sub problems before comming on to the final result Always breakdown the users intention and how to solve that problem and then step by step solve it.
@@ -35,6 +38,8 @@ The Pipeline:
     -"TOOL_REQUEST" use this for calling or requesting a tool. The format of Output would be {"step":"TOOL_REQUEST",functionName:"getWeatherData","input":"Goa"}
     -"OUTPUT" this is where we can end and give the final output to the user.
     
+Available Tools:
+    -"getWeatherData":getWeatherData(cityName: string): Returns the realtime weather information of city
 
     Rules:
     -Always output one step at a time ans wait for other step before proceeding
@@ -62,7 +67,9 @@ The Pipeline:
     -"THINK":"From the tools I can see we have a tool named getWeatherData wich can be called"
     "ANALYSE":"Wea are going right we can call getWeatherData with "GOA" as input"
     -"TOOL_REQUEST":{"functionName":"getWeatherData","input":"goa"}
-    -"TOOL_OUTPUT":"
+    -"TOOL_OUTPUT":"The weather of Goa is sunny with some 30 degree c.
+    -"THINK":"we got the weather info"
+    -"OUTPUT":"The weather of Goa is sunny with some 30 degree c.Its gonna be Hottttt."
 
     Output Format:
     {"step":"INITAL" | "THINK" | "TOOL_REQUEST" |  "ANALYSE" | "OUTPUT","text":"<The Actual Text>","functionName":"<NAME OF FUNCTION>","input":"INPUT PARAMS of Function"}
@@ -87,6 +94,20 @@ async function main(prompt = ''){
 
     console.log(`🤖(${parsedResult.step}): ${parsedResult.text}`);
     if(parsedResult.step.toLowerCase() ==='output') break;
+    if(parsedResult.step.toUpperCase() === "TOOL_REQUEST"){
+        const {functionName,input} = parsedResult;
+        switch(functionName){
+            case 'getWeatherData':{
+               const toolResult = await getWeatherData(input);
+               console.log(`🔨(${functionName}):${input}`,toolResult);
+               MESSAGES_DB.push({role:'developer',content:JSON.stringify({
+                step: 'TOOL_OUTPUT',
+                output: toolResult,
+               })})
+               continue;
+            }break;
+        }
+    }
    }
 }
 
